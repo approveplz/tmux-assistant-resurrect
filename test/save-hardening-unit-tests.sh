@@ -100,28 +100,32 @@ CODEX_TITLE_SUBAGENT="66666666-7777-4888-8999-aaaaaaaaaaaa"
 printf '{"type":"session_meta","payload":{"id":"%s","timestamp":"2026-09-18T20:00:00Z","source":"cli"}}\n' \
 	"$CODEX_TITLE_ID" >"$CODEX_TITLE_SESSIONS/rollout-root-$CODEX_TITLE_ID.jsonl"
 CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "full Codex thread title resolves its rollout" \
-	"$CODEX_TITLE_ID" "$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$$" "$CODEX_TITLE_ID")"
+	"$CODEX_TITLE_ID" "$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$CODEX_TITLE_ID")"
 CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "truncated Codex thread title resolves one rollout" \
-	"$CODEX_TITLE_ID" "$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$$" "${CODEX_TITLE_ID:0:29}...")"
+	"$CODEX_TITLE_ID" "$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "${CODEX_TITLE_ID:0:29}...")"
 CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "truncated Codex title with activity suffix resolves one rollout" \
-	"$CODEX_TITLE_ID" "$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$$" "${CODEX_TITLE_ID:0:29}... ⠋")"
+	"$CODEX_TITLE_ID" "$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "${CODEX_TITLE_ID:0:29}... ⠋")"
+# Resuming a conversation does not write to its rollout until the next message.
+touch -t 202001010000 "$CODEX_TITLE_SESSIONS/rollout-root-$CODEX_TITLE_ID.jsonl"
+assert_eq "idle Codex session older than its process wins over a stale resume argument" "$CODEX_TITLE_ID" \
+	"$(HOME="$SANDBOX" CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session "$$" "codex resume $CODEX_TITLE_AMBIGUOUS" "$CODEX_TITLE_ID")"
 CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "ordinary pane title is not a Codex session signal" "" \
-	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$$" "project shell")"
+	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "project shell")"
 
 printf '{"type":"session_meta","payload":{"id":"%s","timestamp":"2026-09-18T20:01:00Z","source":"cli"}}\n' \
 	"$CODEX_TITLE_AMBIGUOUS" >"$CODEX_TITLE_SESSIONS/rollout-root-$CODEX_TITLE_AMBIGUOUS.jsonl"
 CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "ambiguous truncated Codex title is rejected" "" \
-	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$$" "${CODEX_TITLE_ID:0:29}...")"
+	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "${CODEX_TITLE_ID:0:29}...")"
 
 printf '{"type":"session_meta","payload":{"id":"%s","timestamp":"2026-09-18T20:02:00Z","source":{"subagent":{}}}}\n' \
 	"$CODEX_TITLE_SUBAGENT" >"$CODEX_TITLE_SESSIONS/rollout-subagent-$CODEX_TITLE_SUBAGENT.jsonl"
 CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "subagent Codex title is not restored as a pane root" "" \
-	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$$" "$CODEX_TITLE_SUBAGENT")"
+	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session_from_pane_title "$CODEX_TITLE_SUBAGENT")"
 
 USED_CODEX_SESSION_IDS=""
 register_codex_session_id "$CODEX_TITLE_ID"
-CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "pane-title fallback rejects a session used by another pane" "" \
-	"$(CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session "$$" "codex" "$CODEX_TITLE_ID")"
+CODEX_HOME="$CODEX_TITLE_HOME" assert_eq "title owned by another pane saves nothing instead of the resume argument" "" \
+	"$(HOME="$SANDBOX" CODEX_HOME="$CODEX_TITLE_HOME" get_codex_session "$$" "codex resume $CODEX_TITLE_AMBIGUOUS" "$CODEX_TITLE_ID")"
 USED_CODEX_SESSION_IDS=""
 
 CODEX_TITLE_PARTS="$SANDBOX/codex-title-parts"

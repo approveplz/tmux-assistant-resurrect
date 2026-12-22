@@ -751,7 +751,7 @@ get_codex_session_from_open_files() {
 }
 
 get_codex_session_from_pane_title() {
-	local child_pid="$1" title="${2:-}" prefix="" root file sid metadata_sid
+	local title="${1:-}" prefix="" root file sid metadata_sid
 	local ids="" evidence=0
 	case "$title" in
 	????????-????-????-????-?????...\ *) title="${title%% *}" ;;
@@ -778,9 +778,8 @@ get_codex_session_from_pane_title() {
 			| select(if ((.payload.source | type) == "object" and (.payload.source | has("subagent"))) then false else true end)
 			| .payload.id // empty
 		' 2>/dev/null || true)
-		[ "$metadata_sid" = "$sid" ] || { evidence=1; continue; }
 		evidence=1
-		_file_predates_process "$file" "$child_pid" && continue
+		[ "$metadata_sid" = "$sid" ] || continue
 		ids="${ids}${sid}"$'\n'
 	done < <(find "$root/sessions" "$root/archived_sessions" -type f \
 		-name "rollout-*-${prefix}*.jsonl" -print 2>/dev/null || true)
@@ -825,13 +824,18 @@ get_codex_session() {
 	fi
 
 	# Fallback 2: Codex's thread-id terminal title, when configured. Match the
-	# exact or uniquely truncated title to a fresh root rollout. This remains
-	# PID-bounded by the process start time and never guesses from cwd.
-	if ! sid=$(get_codex_session_from_pane_title "$child_pid" "$pane_title"); then
+	# exact or uniquely truncated title to a root rollout, and never guess from
+	# cwd. Do not compare the rollout's age with the process: resuming does not
+	# write to it, and Codex replaces the title at startup and clears it on exit.
+	if ! sid=$(get_codex_session_from_pane_title "$pane_title"); then
 		return
 	fi
-	if codex_session_id_available "$sid"; then
-		echo "$sid"
+	if [ -n "$sid" ]; then
+		# If another pane already has this session, save nothing. The resume
+		# argument may name a session this pane has since left.
+		if codex_session_id_available "$sid"; then
+			echo "$sid"
+		fi
 		return
 	fi
 

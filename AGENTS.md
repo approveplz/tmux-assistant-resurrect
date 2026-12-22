@@ -128,8 +128,9 @@ process args as a reliable fallback.
 - When open-file lookup is unavailable, a Codex pane title configured as
   `thread-id` may identify the root rollout. Accept only a full UUID or a unique
   29-character UUID prefix ending in `...`, after removing a transient activity
-  suffix. Require matching non-subagent rollout metadata, and reject files older
-  than the Codex process. Never guess from cwd.
+  suffix. Require matching non-subagent rollout metadata. Do not reject rollouts
+  older than the Codex process: resuming does not write to them, and Codex
+  replaces the title at startup and clears it on exit. Never guess from cwd.
 - Copilot exposes a PID-specific active-session signal: the live session writes
   `$COPILOT_HOME/session-state/<uuid>/inuse.<pid>.lock` (content = the same PID).
   Resolve it with a single glob — no `/proc`, no `lsof`, no platform branch, and
@@ -283,6 +284,7 @@ changes after an upgrade, check the relevant source to confirm.
 | **OpenCode SQLite DB** at `~/.local/share/opencode/opencode.db` | Fallback session ID extraction when plugin state file and args are unavailable; matches by cwd + most recent `time_updated` | Check DB schema: `sqlite3 ~/.local/share/opencode/opencode.db ".schema session"` |
 | **Codex keeps its thread writer lock and rollout JSONL open** | Primary exact PID-to-session mapping. The save script uses rollout `session_meta.source` to exclude open subagent threads, accepts one root UUID, and rejects ambiguity; this avoids guessing among sessions that share a cwd. | On Linux/WSL, inspect `/proc/<pid>/fd`; on macOS, run `lsof -p <pid>`. Check rollout first lines: the pane root has a non-subagent source, while spawned threads have `source.subagent` metadata. |
 | **Some Codex versions write `~/.codex/session-tags.jsonl`** | Exact PID-to-session fallback if no open writer file is visible | Run Codex and check `cat ~/.codex/session-tags.jsonl` |
+| **Codex with `terminal_title = ["thread-id"]` replaces the pane title at startup and clears it on exit** | The pane-title fallback trusts the title without comparing rollout age to process start, because resuming does not write to the rollout. Observed on Codex 0.179.0. | Set an old title with `tmux select-pane -t <pane_id> -T <old-title>`, start Codex in that pane, and watch `tmux display-message -p -t <pane_id> '#{pane_title}'` through startup and exit |
 | **Pi session files live in `~/.pi/agent/sessions/--<cwd>--/*.jsonl`** | Primary session ID source for Pi when `--session` is absent in args; save script reads header `type=id/cwd/timestamp` and scores candidates by process lifetime + mtime | Run Pi and inspect `~/.pi/agent/sessions`, verify first JSONL line has `{"type":"session","id":"..."}` |
 | **grok writes `~/.grok/active_sessions.json`** | Primary session ID source for Grok: an array of `{session_id, pid, cwd, opened_at}` for every live session, updated on open/close. `get_grok_session()` looks up by PID (works even for a bare `grok` with no args); `-r`/`--resume <uuid>` in process args is the fallback. `GROK_HOME` overrides the `~/.grok` base. | Run `grok`, then `cat ~/.grok/active_sessions.json`; confirm each running `grok` PID appears with its `session_id` |
 | **tmux-resurrect pane content archive** layout: `./pane_contents/pane-{session}:{window}.{pane}` inside `pane_contents.tar.gz` | `strip_assistant_pane_contents()` removes assistant pane files from this archive to prevent stale TUI flash on restore. The filename shape is dictated by upstream, so `.sessions[].pane` has to keep the joined `session:window.pane` form to match it — this is the one place that string is correct to use, and it is a filename, never a tmux target | tmux-resurrect source: `scripts/helpers.sh:pane_contents_file()` |

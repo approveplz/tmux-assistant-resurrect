@@ -702,7 +702,7 @@ legitimately share one directory.
 If Codex is configured with `terminal_title = ["thread-id"]`, the pane title is
 an additional fallback. Full IDs and Codex's 29-character prefix followed by
 `...`, with any transient activity suffix removed, are accepted only when they
-identify one fresh, non-subagent rollout.
+identify one non-subagent rollout.
 
 ### GitHub Copilot CLI
 
